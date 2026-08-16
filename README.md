@@ -1,40 +1,65 @@
-# Love Starter — Full-stack dating site starter
+# Fade — Only real people on here.
 
-Quick starter with an Express API (SQLite) and a Vite + React frontend.
+A bot-free, verified-humans-only dating app for Gen Z. This repo holds the brand, the plan, and the landing page + waitlist.
 
-Run locally:
+- Full plan (concept, copy, colors, type, architecture, GTM): [`PLAN.md`](PLAN.md)
+- Brand marks: [`assets/brand/`](assets/brand/)
+- Landing page + waitlist app: [`web/`](web/)
 
-1. Install dependencies for both projects:
+## Stack (free tier, low setup)
+
+- **Frontend + API:** Next.js 16 (App Router) + TypeScript + Tailwind v4 + Framer Motion
+- **DB:** Neon serverless Postgres (the native Vercel Postgres integration) via `@neondatabase/serverless`
+- **Hosting:** Vercel (frontend + API routes), Neon (DB)
+
+Everything runs on free tiers. The waitlist works with **zero DB setup** via a local JSON fallback, so `npm run dev` collects signups immediately; set `DATABASE_URL` to go live with Neon.
+
+## Run locally
 
 ```bash
-npm run install-all
-```
-
-2. Start both dev servers:
-
-```bash
+cd web
+npm install
 npm run dev
+# open http://localhost:3000
 ```
 
-Server runs on `http://localhost:4000` and client on `http://localhost:5173`.
+Signups are stored in `web/.waitlist.json` (gitignored). No env vars needed.
 
-API endpoints:
-- `POST /api/signup` — create user
-- `POST /api/login` — login (returns JWT)
-- `GET /api/profiles` — list public profiles
+## Status: live
 
-Docker (recommended on Windows):
+- **Production:** https://fade-mu.vercel.app (Vercel project `fade`)
+- **Database:** Neon project `Fade` (`lucky-voice-06536395`), branch `production`, db `neondb`
+- `DATABASE_URL` is set in Vercel for production, preview, and development.
+- The `waitlist` table is migrated and signups persist in Postgres.
 
-1. Build and start services with Docker Compose:
+## Database
+
+The schema lives in `web/db/waitlist.sql`. Apply it to any database with:
 
 ```bash
-docker compose up --build
+cd web
+DATABASE_URL="postgresql://..." node db/migrate.mjs
 ```
 
-2. Stop and remove containers:
+To set up a fresh Neon database from scratch:
+
+1. Create a free project at https://neon.tech.
+2. Copy `web/.env.example` to `web/.env.local` and paste the pooled connection string as `DATABASE_URL`.
+3. Run the migration command above.
+
+When `DATABASE_URL` is absent the app falls back to `web/.waitlist.json` so local dev works with no setup.
+
+## Deploy
 
 ```bash
-docker compose down
+cd web
+vercel deploy --prod
 ```
 
-The Compose stack maps ports: server `4000`, client `5173` (client served by nginx).
+## Waitlist API
+
+- `POST /api/waitlist` — `{ email }` or `{ phone }`, optional `{ ref }` (a `FADE-XXXX` referral code). Returns `{ referralCode, position, total, referredBy }`.
+- `GET /api/waitlist?code=FADE-XXXX` — returns `{ referralCode, position, referredBy }`.
+- `GET /api/waitlist` — returns `{ total }`.
+
+Referral loop: every signup gets a `FADE-XXXX` code; sharing `/?ref=FADE-XXXX` moves friends into line and tracks `referredBy`.
