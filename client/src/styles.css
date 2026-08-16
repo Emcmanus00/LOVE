@@ -1,0 +1,6 @@
+body { font-family: system-ui, sans-serif; padding: 24px; }
+.app { max-width: 800px; margin: 0 auto; }
+.signup form { display:flex; gap:8px; margin-bottom:16px }
+.signup input { padding:8px; }
+.profiles .list { display:flex; gap:12px; flex-wrap:wrap }
+.card { border:1px solid #ddd; padding:12px; border-radius:6px; width:200px }
