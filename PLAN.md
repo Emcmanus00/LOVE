@@ -196,3 +196,94 @@ Fade/
 6. Build profile + matches (photo-booth strip) + messaging MVP (verified-only visibility).
 7. Wire PostHog: signup funnel, waitlist→verified conversion, feature flags, session replay; build shareable verified polaroid card.
 8. Seed content + launch waitlist: creator/campus seeding, TikTok photo-booth content, "no bots" ad wedge.
+
+---
+
+# Roadmap — Landing Page Iteration & Traffic
+
+The landing page is live and converts, but it is currently **flying blind**: there is no analytics, so we cannot tell how many people hit the page, where they drop, or which traffic source converts. Everything below is ordered so measurement lands before optimization — otherwise we are guessing at copy changes with no feedback loop.
+
+## Phase 0 — Fix the share preview (do this first)
+
+The growth model is referral links pasted into iMessage, IG, and TikTok. The page currently ships `og:title`, `og:description`, and a Twitter card, but **no `og:image` or `twitter:image`**. Every shared referral link renders as a plain text preview.
+
+This is the highest-ROI item on the list: it is a handful of lines, it multiplies the effect of the referral loop we already built, and every share until it is fixed converts worse than it should.
+
+- [ ] Add a `opengraph-image.tsx` route so shares render a polaroid card
+- [ ] Generate a per-referrer OG image showing their position and code (Next's `ImageResponse` makes this dynamic)
+- [ ] Verify with the Facebook, X, and iMessage preview debuggers
+- [ ] Add `app/robots.ts` and `app/sitemap.ts` (both currently 404)
+- [ ] Move off `fade-mu.vercel.app` to a real domain before earning any links
+
+## Phase 1 — PostHog instrumentation
+
+Install `posthog-js` behind an env var so local dev does not pollute production data. The goal is to answer one question: *of the people who land, how many sign up, and where do the rest go?*
+
+**Funnel to build**
+
+```
+page view → form focus → submit attempt → signup success → share action → referred visit
+```
+
+**Events to capture**
+
+| Event | Properties | Why |
+| --- | --- | --- |
+| `waitlist_form_focused` | `form_location` (hero / closing) | Which form does the work — the hero or the closing CTA? |
+| `waitlist_submit_attempted` | `method` (email / phone) | Real read on whether the phone option earns its complexity |
+| `waitlist_signup_succeeded` | `position`, `referred_by`, `method` | Conversion + attribution |
+| `waitlist_signup_failed` | `reason` (duplicate / invalid / server) | Surfaces validation friction |
+| `referral_link_copied` | `channel` (copy / post / tiktok / text) | Which share channel gets used |
+| `referred_visit` | `ref_code` | Closes the referral loop end to end |
+
+**Also worth turning on**
+
+- **Session replay** — watch the first 50 signups. On a page this visual, replay will teach us more than the funnel numbers alone, especially where people stall on mobile.
+- **Autocapture** for scroll depth, to learn whether anyone reaches the closing CTA or whether the hero is doing all the work.
+- **Feature flags** to drive the A/B tests in Phase 2 rather than shipping copy changes blind.
+
+**Definition of done:** a dashboard showing landing→signup conversion, split by traffic source and device, with the drop-off step visible.
+
+## Phase 2 — Conversion experiments
+
+Run these only once Phase 1 is reporting, one variable at a time, and let each reach significance before shipping the winner.
+
+1. **Hero headline.** "Done matching with bots?" (question, current) vs. a flat declarative like "Half your matches aren't real." The pain section already outperforms the hero on specificity — worth testing whether that line should lead.
+2. **Single form vs. two.** We ship both a hero and a closing form. Measure whether the closing one adds signups or just adds page weight.
+3. **Email vs. phone default.** Phone is likely higher-intent but higher-friction. The data will settle it.
+4. **Social proof.** The counter is hidden at low numbers, which is correct. Decide the threshold at which showing "N people in line" starts helping rather than hurting.
+5. **Above-the-fold density on mobile.** The photo cluster competes with the form for the first screen.
+
+## Phase 3 — SEO
+
+### What the research actually says
+
+Keyword research (Ubersuggest, US, Aug 2026) says **SEO is not the near-term acquisition channel**, and the roadmap should be honest about that:
+
+| Keyword | Volume/mo | Difficulty | Read |
+| --- | --- | --- | --- |
+| `dating app without bots` | **0** | 4 | Nobody searches for our solution |
+| `verified dating app` | 70 | 72 | Tiny and hard, CPC $7.08 |
+| `dating app bots` | 90 | 29 | Small but winnable |
+| `fake dating profiles` | 170 | 31 | Best problem-aware term, CPC $10.36 |
+| `fake dating profiles pictures` | 170 | 36 | Mixed intent |
+| `how to spot fake dating profiles` | 90 | 27 | Winnable, genuinely on-message |
+| `dating apps` | 201,000 | 77 | Head term, unwinnable for years |
+| `best dating apps` | 74,000 | 57 | The long-term prize |
+| `better dating apps` | 49,500 | 52 | Commercial intent, realistic later |
+
+Two conclusions:
+
+**The category is solution-unaware.** Nobody types "bot free dating app" because they do not know it is a category. The pain gets expressed on TikTok and in group chats, not in a search box. So social and referral stay the growth engine, exactly as planned — SEO is a compounding side bet, not the main play.
+
+**Avoid the `catfish` trap.** It shows 301,000 searches/mo and looks irresistible, but the SERP is fish species, fried catfish recipes, and the MTV show. The dating-relevant share is a rounding error. Do not build content against it.
+
+### What to actually do
+
+- [ ] **Own the small problem-aware cluster.** Three or four genuinely useful pages on spotting fake profiles and why bots flood dating apps. Combined it is only ~500 searches/mo, but the intent is exactly our pitch and difficulty is low enough to rank as a new domain.
+- [ ] **Write for citation, not just ranking.** These are questions people now ask ChatGPT. Clear headings, direct answers, real statistics — the format that gets pulled into AI answers.
+- [ ] **Publish original data.** Once the waitlist has volume, "we screened N signups and X% failed verification" is a genuinely linkable statistic. Original data is the only realistic path to authority in a category this crowded, and it doubles as press and social content.
+- [ ] **Set up Search Console** on the real domain from day one.
+- [ ] **Defer the head terms.** `best dating apps` is the destination, not the starting point. Revisit once the brand has traction and links.
+
+**Expectation setting:** realistically a few hundred visits/month from search within two quarters. That is not the growth engine. It is the compounding floor under it, which is why it sits behind analytics and share previews on this list.

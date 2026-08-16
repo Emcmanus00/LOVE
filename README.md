@@ -3,6 +3,7 @@
 A bot-free, verified-humans-only dating app for Gen Z. This repo holds the brand, the plan, and the landing page + waitlist.
 
 - Full plan (concept, copy, colors, type, architecture, GTM): [`PLAN.md`](PLAN.md)
+- Roadmap — analytics, conversion tests, SEO: [`PLAN.md#roadmap--landing-page-iteration--traffic`](PLAN.md#roadmap--landing-page-iteration--traffic)
 - Brand marks: [`assets/brand/`](assets/brand/)
 - Landing page + waitlist app: [`web/`](web/)
 
@@ -14,16 +15,72 @@ A bot-free, verified-humans-only dating app for Gen Z. This repo holds the brand
 
 Everything runs on free tiers. The waitlist works with **zero DB setup** via a local JSON fallback, so `npm run dev` collects signups immediately; set `DATABASE_URL` to go live with Neon.
 
-## Run locally
+## Setup
+
+### Prerequisites
+
+| Tool | Version | Notes |
+| --- | --- | --- |
+| Node.js | 20+ | 22 recommended; `node --env-file` is used by the DB scripts |
+| npm | 10+ | Ships with Node 20+ |
+| Vercel CLI | latest | Only needed to deploy: `npm i -g vercel` |
+
+### 1. Install and run
 
 ```bash
-cd web
+git clone https://github.com/Emcmanus00/LOVE.git
+cd LOVE/web
 npm install
 npm run dev
 # open http://localhost:3000
 ```
 
-Signups are stored in `web/.waitlist.json` (gitignored). No env vars needed.
+That is the whole setup. **No environment variables are required.** With no `DATABASE_URL` set, the waitlist writes to `web/.waitlist.json` (gitignored), so you can collect and inspect signups immediately.
+
+### 2. Optional — connect a real database
+
+Only needed if you want signups in Postgres locally instead of the JSON file.
+
+```bash
+cd web
+cp .env.example .env.local
+# paste your Neon pooled connection string into DATABASE_URL
+node db/migrate.mjs        # creates the waitlist table
+npm run dev
+```
+
+To create the database from scratch: make a free project at [neon.tech](https://neon.tech), then copy the **pooled** connection string (it contains `-pooler`) from the dashboard. Serverless functions open many short-lived connections, so the pooled string is what you want.
+
+### 3. Verify it works
+
+```bash
+# should return {"total":0}
+curl localhost:3000/api/waitlist
+
+# should return a referral code and position
+curl -X POST localhost:3000/api/waitlist \
+  -H "Content-Type: application/json" \
+  -d '{"email":"test@example.com"}'
+```
+
+### Commands
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server at localhost:3000 |
+| `npm run build` | Production build (also typechecks) |
+| `npm start` | Serve the production build |
+| `node db/migrate.mjs` | Apply `db/waitlist.sql` to `DATABASE_URL` |
+
+### Troubleshooting
+
+**Signups vanish between restarts.** Expected without `DATABASE_URL` if `web/.waitlist.json` was deleted. Set up Neon to persist.
+
+**`relation "waitlist" does not exist`.** The migration has not run against that database: `node db/migrate.mjs`.
+
+**Connection timeouts from a deployed function.** You are likely using the direct connection string instead of the pooled one. Use the string containing `-pooler`.
+
+**Clearing test signups.** Positions come from `count(*)`, so deleting rows renumbers automatically. `id` is `BIGSERIAL`, not an identity column, so reset it with `ALTER SEQUENCE waitlist_id_seq RESTART WITH 1` (not `ALTER TABLE ... RESTART`, which errors).
 
 ## Status: live
 
@@ -55,6 +112,18 @@ When `DATABASE_URL` is absent the app falls back to `web/.waitlist.json` so loca
 cd web
 vercel deploy --prod
 ```
+
+First-time setup on a new Vercel project:
+
+```bash
+cd web
+vercel link
+vercel env add DATABASE_URL production   # paste the pooled Neon string
+node db/migrate.mjs                      # run once against that database
+vercel deploy --prod
+```
+
+Set `DATABASE_URL` for every environment you intend to use (`production`, `preview`, `development`). Any environment missing it silently falls back to the JSON store, which is per-instance and effectively drops signups on serverless — so a missing production variable looks like the form working while nothing is saved.
 
 ## Waitlist API
 
